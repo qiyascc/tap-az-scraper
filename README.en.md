@@ -5,7 +5,7 @@
 **Fast, complete tap.az scraper for the largest classifieds site in Azerbaijan: CLI and REST API**
 
 ![python](https://img.shields.io/badge/python-3.9%2B-blue)
-![license](https://img.shields.io/badge/license-MIT-green)
+![license](https://img.shields.io/badge/license-Attribution%20Required-orange)
 
 [Azərbaycanca](README.md) | **English**
 
@@ -410,7 +410,15 @@ This project is not affiliated with or endorsed by tap.az. Use it responsibly: r
 
 ## License
 
-[MIT](LICENSE)
+**tap-az-scraper Attribution License.** Free to use, modify and share, on one condition: **crediting the author is mandatory.**
+
+If you use this code (in whole or in part, modified or not) in any project, product, website, application, API, bot, research work or published dataset, you must credit the author in a visible place (README, documentation, "About" page, website footer or dataset description):
+
+```markdown
+Powered by [tap-az-scraper](https://github.com/qiyascc/tap-az-scraper) by [qiyascc](https://github.com/qiyascc)
+```
+
+Use without credit is **not permitted** and automatically terminates the license. Use without attribution requires written permission from the author. Full text: [LICENSE](LICENSE), ready made credit snippets: [NOTICE](NOTICE).
 
 ---
 

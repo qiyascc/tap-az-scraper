@@ -8,7 +8,7 @@ version = "1.0.0"
 description = "tap.az scraper for Azerbaijan classifieds: CLI and REST API (ad by link or id, newest ads, keyword search, filters, full phone numbers)"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = { file = "LICENSE" }
 authors = [{ name = "qiyascc" }]
 keywords = [
     "tap.az", "tap az", "tap-az", "tap az scraper", "tap.az scraper", "scraper azerbaijan",
@@ -16,7 +16,7 @@ keywords = [
 ]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
+    "License :: Other/Proprietary License",
     "Operating System :: OS Independent",
     "Environment :: Console",
     "Framework :: FastAPI",
