@@ -78,3 +78,11 @@ def test_flatten_categories():
     flat = flatten_categories(tree)
     assert [c["id"] for c in flat] == ["606", "635"]
     assert flat[1]["parent"] == "Daşınmaz əmlak" and flat[1]["depth"] == 1
+
+
+def test_extract_shop():
+    from tap_scraper.parser import extract_shop
+    assert extract_shop("https://tap.az/shops/mebel_evimiz") == "mebel_evimiz"
+    assert extract_shop("https://tap.az/ru/shops/mebel_evimiz?page=2") == "mebel_evimiz"
+    assert extract_shop("mebel_evimiz") == "mebel_evimiz"
+    assert extract_shop("https://tap.az/elanlar/x/1") is None

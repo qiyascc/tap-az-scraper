@@ -26,6 +26,22 @@ def legacy_of(global_id: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
+_SHOP_PATTERNS = (
+    re.compile(r"tap\.az/(?:[a-z]{2}/)?shops/([A-Za-z0-9_.-]+)"),
+    re.compile(r"^/?shops/([A-Za-z0-9_.-]+)"),
+    re.compile(r"^\s*([A-Za-z0-9_.-]+)\s*/?\s*$"),
+)
+
+
+def extract_shop(value: Any) -> Optional[str]:
+    text = str(value or "").strip()
+    for pattern in _SHOP_PATTERNS:
+        m = pattern.search(text)
+        if m:
+            return m.group(1)
+    return None
+
+
 def extract_id(value: Any) -> Optional[str]:
     text = str(value or "").strip()
     if not text:

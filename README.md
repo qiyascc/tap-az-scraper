@@ -40,7 +40,7 @@ HTML parse etmək əvəzinə tap.az saytının özünün istifadə etdiyi GraphQ
 - **Sıralama**: ən yeni, qiymət artan/azalan, VIP, təsadüfi
 - **Tam telefon nömrələri**: `--phones` bayrağı və ya `phones` əmri, `+994 55 123 45 67` formatında
 - **Tam məlumat**: başlıq, təsvir, qiymət, region, kateqoriya, bütün xüsusiyyətlər, satıcı adı, fərdi və ya mağaza, mağaza məlumatları, baxış sayı, VIP və premium statusu, yenilənmə tarixi, bütün şəkillər
-- **Mağazalar**: mağaza profili (ünvan, telefonlar, iş saatları, koordinatlar) və mağazanın elanları
+- **Mağazalar**: mağaza profili (ünvan, telefonlar, iş saatları, koordinatlar); `https://tap.az/shops/mebel_evimiz` linki və ya sadəcə `mebel_evimiz` ilə elan sayı, bütün ID-lər və ya bütün elanlar
 - **Oxşar elanlar**: `related` əmri
 - **Dərin səhifələmə**: `--offset` ilə on minlərlə nəticə arasında istənilən yerə keçid
 - **Canlı izləmə**: `watch` yeni elanları real vaxtda JSON Lines kimi axıdır
@@ -98,7 +98,8 @@ tap-scraper serve --port 8000
 | `categories` | Bütün kateqoriyalar (ID, slug, yol) |
 | `regions` | Region ID və adları |
 | `properties KATEQORİYA` | Kateqoriyanın filtrlənə bilən xüsusiyyətləri |
-| `shop SLUG` | Mağaza profili və elanları |
+| `shop LINK_VƏ_YA_SLUG` | Mağaza profili, bütün elan ID-ləri (`--ids`) və ya bütün elanları (`--ads`) |
+| `shops` | Mağazaların siyahısı |
 | `related LINK_OR_ID` | Oxşar elanlar |
 | `watch` | Yeni elanları real vaxtda izləmək |
 | `mint-session` | Brauzerlə `_tapaz_session` cookie almaq |
@@ -165,6 +166,10 @@ tap-scraper search -c menziller --offset 5000 -n 1000 -f jsonl -o hisse2.jsonl
 ```bash
 tap-scraper shop sumqayit_house
 tap-scraper shop https://tap.az/shops/sumqayit_house -n 50 -f json -o magaza.json
+tap-scraper shop https://tap.az/shops/mebel_evimiz --ids
+tap-scraper shop mebel_evimiz --ads -f csv -o mebel.csv
+tap-scraper shop mebel_evimiz --ids --price-max 1000
+tap-scraper shops --search mebel
 tap-scraper related 47553617 -n 20
 ```
 
@@ -254,14 +259,17 @@ Swagger sənədləri: `http://localhost:8000/docs`
 | `GET` | `/health` | Server vəziyyəti |
 | `GET` | `/ads/{id}` | ID ilə elan (`?phones=true`, `?raw=true`) |
 | `GET` | `/ad?url=...` | tap.az linki ilə elan |
-| `POST` | `/ads` | Toplu: `{"refs": ["47553617", "https://tap.az/elanlar/..."], "phones": false}` |
+| `POST` | `/ads` | Toplu: `{"refs": ["47553617", "https://tap.az/elanlar/..."], "phones": false}`, 2000-ə qədər |
 | `GET` | `/newest?limit=10` | Ən yeni elanlar (`phones` və filtrlər) |
 | `GET` | `/newest/ids?limit=10` | Ən yeni elanların ID nömrələri |
 | `GET` | `/search` | Axtarış (`q`, `sort`, `limit`, `offset`, `phones` və filtrlər) |
 | `GET` | `/count` | Filtrə uyğun elan sayı |
 | `GET` | `/phones/{id}` | Tam telefon nömrələri |
 | `GET` | `/related/{id}` | Oxşar elanlar |
-| `GET` | `/shops/{slug}` | Mağaza profili (`?limit=N` ilə elanları) |
+| `GET` | `/shop?ref=...` | Mağaza linki və ya slug ilə: mağaza məlumatı, elan sayı və bütün elan ID-ləri |
+| `GET` | `/shops/{slug}` | Eyni, yolda slug ilə (filtrlər də işləyir) |
+| `GET` | `/shops/{slug}/ads` | Mağazanın bütün elanları tam məlumatla (`phones`) |
+| `GET` | `/shops?search=...` | Mağazaların siyahısı |
 | `GET` | `/categories` | Kateqoriyalar (`?tree=true` ağac şəklində) |
 | `GET` | `/categories/{kateqoriya}/properties` | Kateqoriya xüsusiyyətləri |
 | `GET` | `/regions` | Regionlar |
@@ -274,7 +282,8 @@ curl "http://localhost:8000/ad?url=https://tap.az/elanlar/dasinmaz-emlak/menzill
 curl "http://localhost:8000/newest?limit=10&category=cars&region=baku"
 curl "http://localhost:8000/search?q=iphone%2015&category=phones&price_max=1500&sort=price-asc&limit=20"
 curl "http://localhost:8000/count?category=menziller&prop=740%3D3722&range=736%3D2%3A3"
-curl "http://localhost:8000/shops/sumqayit_house?limit=10"
+curl "http://localhost:8000/shop?ref=https://tap.az/shops/mebel_evimiz"
+curl "http://localhost:8000/shops/mebel_evimiz/ads"
 curl -X POST http://localhost:8000/ads -H "Content-Type: application/json" -d '{"refs":["47553617"],"phones":true}'
 ```
 

@@ -43,6 +43,18 @@ class Stub:
     def get_phones(self, ref):
         return ["+994 55 000 00 00"]
 
+    def shop_ids(self, ref, filters=None, sort=None):
+        if filters is not None:
+            filters.to_variables(lambda c: c, lambda r: r)
+        return {"id": "40", "slug": "mebel_evimiz", "name": "Mebel Evimiz", "user_id": "13822871", "ads_count": 2}, ["11", "12"]
+
+    def shop_ads(self, ref, filters=None, sort=None, phones=False):
+        info, ids = self.shop_ids(ref, filters, sort)
+        return info, [self._ad(int(i)) for i in ids]
+
+    def shops(self, search=None, limit=None):
+        return [{"id": "40", "slug": "mebel_evimiz", "name": "Mebel Evimiz", "ads_count": 119}]
+
     def regions(self):
         return [{"id": "420", "name": "Bakı", "count": 1}]
 
@@ -102,3 +114,16 @@ def test_api(monkeypatch):
     assert c.get("/phones/1", headers=h).json()["phones"]
     assert c.post("/ads", json={"refs": ["1", "2"]}, headers=h).json()["count"] == 2
     assert c.get("/regions", headers=h).json()[0]["id"] == "420"
+    r = c.get("/shop", params={"ref": "https://tap.az/shops/mebel_evimiz"}, headers=h).json()
+    assert r["shop"]["slug"] == "mebel_evimiz" and r["count"] == 2 and r["ids"] == ["11", "12"]
+    assert c.get("/shops/mebel_evimiz", params={"price_max": 500}, headers=h).json()["count"] == 2
+    assert [a["id"] for a in c.get("/shops/mebel_evimiz/ads", headers=h).json()["items"]] == ["11", "12"]
+    assert c.get("/shops", headers=h).json()["items"][0]["slug"] == "mebel_evimiz"
+
+
+def test_cli_shop_ids_and_ads(stub, capsys):
+    assert cli.main(["shop", "https://tap.az/shops/mebel_evimiz", "--ids"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["count"] == 2 and data["ids"] == ["11", "12"]
+    assert cli.main(["shop", "mebel_evimiz", "--ads", "-f", "jsonl"]) == 0
+    assert len(capsys.readouterr().out.strip().splitlines()) == 2

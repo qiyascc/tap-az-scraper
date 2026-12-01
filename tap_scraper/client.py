@@ -14,7 +14,7 @@ import requests
 
 from .filters import CATEGORY_ALIASES, REGION_ALIASES, FilterError, SearchFilter, fold, resolve_sort
 from .models import Ad
-from .parser import BASE_URL, GID_PREFIX, extract_id, flatten_categories, gid, normalize_phone, parse_ad, parse_shop
+from .parser import BASE_URL, GID_PREFIX, extract_id, extract_shop, flatten_categories, gid, normalize_phone, parse_ad, parse_shop
 
 log = logging.getLogger("tap_scraper")
 
@@ -66,6 +66,18 @@ CATEGORY_TREE = (
 )
 
 RETRY_STATUS = {403, 408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 524}
+
+
+SHOP_QUERY = (
+    "query($slug: String){ shop(slug: $slug){ legacyId name slug phones address description"
+    " adsCount hits latitude longitude workingDays workingHours logo{ url } user{ legacyId } } }"
+)
+
+SHOPS_QUERY = (
+    "query($first: Int, $after: String, $search: String){"
+    " shops(first: $first, after: $after, search: $search){"
+    " totalCount pageInfo{ hasNextPage endCursor } nodes{ legacyId name slug adsCount } } }"
+)
 
 
 class TapError(Exception):
@@ -398,22 +410,19 @@ class TapClient:
         conn = self.graphql(IDS_QUERY, variables).get("ads") or {}
         return int(conn.get("totalCount") or 0)
 
-    def shop(self, slug: str, limit: int = 0, phones: bool = False) -> dict:
-        raw = str(slug).strip().rstrip("/")
-        m = re.search(r"/shops/([^/?#]+)", raw)
-        if m:
-            raw = m.group(1)
-        q = (
-            "query($slug: String){ shop(slug: $slug){ legacyId name slug phones address description"
-            " adsCount hits latitude longitude workingDays workingHours logo{ url } } }"
-        )
-        data = self.graphql(q, {"slug": raw}).get("shop")
+    def shop_info(self, ref: Any) -> dict:
+        slug = extract_shop(ref)
+        if not slug:
+            raise TapError(f"cannot read a tap.az shop from '{ref}'")
+        data = self.graphql(SHOP_QUERY, {"slug": slug}).get("shop")
         if not data:
-            raise NotFound(f"shop {raw}")
+            raise NotFound(f"shop {slug}")
         info = parse_shop(data).__dict__
+        user = data.get("user") or {}
         info.update({
-            "description": (data.get("description") or "").strip(),
+            "user_id": str(user["legacyId"]) if user.get("legacyId") else None,
             "ads_count": data.get("adsCount"),
+            "description": (data.get("description") or "").strip(),
             "views": data.get("hits"),
             "latitude": data.get("latitude"),
             "longitude": data.get("longitude"),
@@ -421,16 +430,53 @@ class TapClient:
             "working_hours": data.get("workingHours"),
             "logo": (data.get("logo") or {}).get("url"),
         })
-        if limit:
-            uid = self._shop_user(raw)
-            ads = self.search(SearchFilter(user_id=uid), limit=limit, phones=phones) if uid else []
+        return info
+
+    def _shop_filter(self, info: dict, filters: Optional[SearchFilter]) -> SearchFilter:
+        if not info.get("user_id"):
+            raise TapError(f"shop {info.get('slug')} has no owner id")
+        data = (filters or SearchFilter()).to_dict()
+        data["user_id"] = info["user_id"]
+        return SearchFilter.from_mapping(data)
+
+    def shop_ids(self, ref: Any, filters: Optional[SearchFilter] = None, sort: Optional[str] = None) -> tuple[dict, list[str]]:
+        info = self.shop_info(ref)
+        return info, list(self.ids(self._shop_filter(info, filters), sort=sort, limit=None))
+
+    def shop_ads(
+        self, ref: Any, filters: Optional[SearchFilter] = None, sort: Optional[str] = None, phones: bool = False
+    ) -> tuple[dict, list[Ad]]:
+        info = self.shop_info(ref)
+        return info, list(self.iter_search(self._shop_filter(info, filters), sort=sort, phones=phones))
+
+    def shop(self, slug: str, limit: int = 0, phones: bool = False) -> dict:
+        info = self.shop_info(slug)
+        if limit and info.get("user_id"):
+            ads = self.search(SearchFilter(user_id=info["user_id"]), limit=limit, phones=phones)
             info["ads"] = [a.to_dict() for a in ads]
         return info
 
-    def _shop_user(self, slug: str) -> Optional[str]:
-        data = self.graphql("query($slug: String){ shop(slug: $slug){ user{ legacyId } } }", {"slug": slug}).get("shop") or {}
-        user = data.get("user") or {}
-        return str(user["legacyId"]) if user.get("legacyId") else None
+    def shops(self, search: Optional[str] = None, limit: Optional[int] = None) -> list[dict]:
+        out: list[dict] = []
+        variables: dict[str, Any] = {"first": 100, "after": None, "search": search or None}
+        while True:
+            conn = self.graphql(SHOPS_QUERY, variables).get("shops") or {}
+            nodes = conn.get("nodes") or []
+            for node in nodes:
+                slug = node.get("slug") or ""
+                out.append({
+                    "id": str(node["legacyId"]) if node.get("legacyId") else None,
+                    "slug": slug,
+                    "name": node.get("name") or "",
+                    "url": f"{BASE_URL}/shops/{slug}" if slug else "",
+                    "ads_count": node.get("adsCount"),
+                })
+                if limit is not None and len(out) >= limit:
+                    return out
+            info = conn.get("pageInfo") or {}
+            if not nodes or not info.get("hasNextPage") or not info.get("endCursor"):
+                return out
+            variables["after"] = info["endCursor"]
 
     def related(self, ref: Any, limit: int = 20) -> list[Ad]:
         aid = extract_id(ref)

@@ -14,7 +14,7 @@ from .filters import FilterError, SearchFilter
 app = FastAPI(
     title="tap.az scraper API",
     version=__version__,
-    description="REST API for tap.az ads: details by link or id, newest ads, search, full phone numbers.",
+    description="REST API for tap.az ads: details by link or id, newest ads, search, shops, full phone numbers.",
 )
 
 client = TapClient(
@@ -70,7 +70,7 @@ async def call(fn, *args, **kwargs):
 
 
 class BatchRequest(BaseModel):
-    refs: list[str] = Field(..., description="tap.az links or ad ids", max_length=500)
+    refs: list[str] = Field(..., description="tap.az links or ad ids", max_length=2000)
     phones: bool = False
 
 
@@ -150,9 +150,36 @@ async def related(ad_id: str, limit: int = Query(20, ge=1, le=50)):
     return page(await call(client.related, ad_id, limit))
 
 
+def shop_payload(info: dict, ids: list[str]) -> dict:
+    return {"shop": info, "count": len(ids), "ids": ids}
+
+
+@app.get("/shops", tags=["shops"], dependencies=deps)
+async def shops(search: Optional[str] = None, limit: Optional[int] = Query(None, ge=1)):
+    rows = await call(client.shops, search, limit)
+    return {"count": len(rows), "items": rows}
+
+
+@app.get("/shop", tags=["shops"], dependencies=deps)
+async def shop_by_ref(
+    ref: str = Query(..., description="shop link or slug, for example https://tap.az/shops/mebel_evimiz or mebel_evimiz"),
+    sort: Sort = "newest",
+    f: SearchFilter = Depends(filters),
+):
+    info, ids = await call(client.shop_ids, ref, f, sort)
+    return shop_payload(info, ids)
+
+
 @app.get("/shops/{slug}", tags=["shops"], dependencies=deps)
-async def shop(slug: str, limit: int = Query(0, ge=0), phones: bool = False):
-    return await call(client.shop, slug, min(limit, MAX_LIMIT), phones)
+async def shop_ids(slug: str, sort: Sort = "newest", f: SearchFilter = Depends(filters)):
+    info, ids = await call(client.shop_ids, slug, f, sort)
+    return shop_payload(info, ids)
+
+
+@app.get("/shops/{slug}/ads", tags=["shops"], dependencies=deps)
+async def shop_ads(slug: str, phones: bool = False, sort: Sort = "newest", f: SearchFilter = Depends(filters)):
+    info, ads = await call(client.shop_ads, slug, f, sort, phones)
+    return {"shop": info, "count": len(ads), "items": [a.to_dict() for a in ads]}
 
 
 @app.get("/categories", tags=["reference"], dependencies=deps)

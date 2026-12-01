@@ -101,10 +101,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("category", help="category id, slug, path or alias")
     add_output_args(p)
 
-    p = sub.add_parser("shop", help="shop profile, optionally with its ads")
+    p = sub.add_parser("shop", help="shop profile, its ad ids or all of its ads")
     p.add_argument("slug", help="shop slug or tap.az/shops link")
     p.add_argument("-n", "--limit", type=int, default=0, help="also include N of the shop's ads")
+    p.add_argument("--ids", action="store_true", help="print shop info, count and every ad id as one JSON object")
+    p.add_argument("--ads", action="store_true", help="every ad of the shop with full data")
+    p.add_argument("-s", "--sort", choices=list(SORTS), default="newest")
     p.add_argument("-p", "--phones", action="store_true")
+    add_filter_args(p)
+    add_output_args(p)
+
+    p = sub.add_parser("shops", help="list shops (slug, name, ad count, link)")
+    p.add_argument("--search", help="filter by shop name")
+    p.add_argument("-n", "--limit", type=int)
     add_output_args(p)
 
     p = sub.add_parser("related", help="ads similar to the given ad")
@@ -231,8 +240,26 @@ def cmd_properties(client: TapClient, args) -> int:
 
 
 def cmd_shop(client: TapClient, args) -> int:
+    filters = filters_from(args)
+    if args.ids:
+        info, ids = client.shop_ids(args.slug, filters, args.sort)
+        with open_writer(args, single=True) as w:
+            w.write({"shop": info, "count": len(ids), "ids": ids})
+        return 0
+    if args.ads:
+        info, ads = client.shop_ads(args.slug, filters, args.sort, phones=args.phones)
+        print(f"{info['name']} ({info['slug']}): {len(ads)} ads", file=sys.stderr)
+        with open_writer(args) as w:
+            w.write_all(ads)
+        return 0
     with open_writer(args, single=True) as w:
         w.write(client.shop(args.slug, limit=args.limit, phones=args.phones))
+    return 0
+
+
+def cmd_shops(client: TapClient, args) -> int:
+    with open_writer(args) as w:
+        w.write_all(client.shops(args.search, args.limit))
     return 0
 
 
@@ -306,6 +333,7 @@ COMMANDS = {
     "regions": cmd_regions,
     "properties": cmd_properties,
     "shop": cmd_shop,
+    "shops": cmd_shops,
     "related": cmd_related,
     "watch": cmd_watch,
     "mint-session": cmd_mint,

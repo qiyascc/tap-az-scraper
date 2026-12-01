@@ -40,7 +40,7 @@ Instead of parsing HTML it talks to the same GraphQL API the tap.az website uses
 - **Sorting**: newest, price ascending/descending, VIP, random
 - **Full phone numbers**: the `--phones` flag or the `phones` command, formatted as `+994 55 123 45 67`
 - **Full data**: title, description, price, region, category, every property, seller name, private or shop, shop details, view count, VIP and premium status, update time, every photo
-- **Shops**: shop profile (address, phones, opening hours, coordinates) and the shop's ads
+- **Shops**: shop profile (address, phones, opening hours, coordinates); by link `https://tap.az/shops/mebel_evimiz` or just `mebel_evimiz`, the ad count, every id or every ad
 - **Similar ads**: the `related` command
 - **Deep pagination**: jump anywhere in tens of thousands of results with `--offset`
 - **Live monitoring**: `watch` streams new ads in real time as JSON Lines
@@ -98,7 +98,8 @@ tap-scraper serve --port 8000
 | `categories` | Every category (id, slug, path) |
 | `regions` | Region ids and names |
 | `properties CATEGORY` | Filterable properties of a category |
-| `shop SLUG` | Shop profile and its ads |
+| `shop LINK_OR_SLUG` | Shop profile, every ad id (`--ids`) or every ad (`--ads`) |
+| `shops` | List of shops |
 | `related LINK_OR_ID` | Similar ads |
 | `watch` | Follow new ads in real time |
 | `mint-session` | Get a `_tapaz_session` cookie with a browser |
@@ -165,6 +166,10 @@ tap-scraper search -c menziller --offset 5000 -n 1000 -f jsonl -o part2.jsonl
 ```bash
 tap-scraper shop sumqayit_house
 tap-scraper shop https://tap.az/shops/sumqayit_house -n 50 -f json -o shop.json
+tap-scraper shop https://tap.az/shops/mebel_evimiz --ids
+tap-scraper shop mebel_evimiz --ads -f csv -o mebel.csv
+tap-scraper shop mebel_evimiz --ids --price-max 1000
+tap-scraper shops --search mebel
 tap-scraper related 47553617 -n 20
 ```
 
@@ -254,14 +259,17 @@ Swagger docs: `http://localhost:8000/docs`
 | `GET` | `/health` | Server status |
 | `GET` | `/ads/{id}` | Ad by id (`?phones=true`, `?raw=true`) |
 | `GET` | `/ad?url=...` | Ad by tap.az link |
-| `POST` | `/ads` | Batch: `{"refs": ["47553617", "https://tap.az/elanlar/..."], "phones": false}` |
+| `POST` | `/ads` | Batch: `{"refs": ["47553617", "https://tap.az/elanlar/..."], "phones": false}`, up to 2000 |
 | `GET` | `/newest?limit=10` | Newest ads (`phones` and filters) |
 | `GET` | `/newest/ids?limit=10` | Ids of the newest ads |
 | `GET` | `/search` | Search (`q`, `sort`, `limit`, `offset`, `phones` and filters) |
 | `GET` | `/count` | Number of ads matching the filters |
 | `GET` | `/phones/{id}` | Full phone numbers |
 | `GET` | `/related/{id}` | Similar ads |
-| `GET` | `/shops/{slug}` | Shop profile (its ads with `?limit=N`) |
+| `GET` | `/shop?ref=...` | By shop link or slug: shop info, ad count and every ad id |
+| `GET` | `/shops/{slug}` | Same, with the slug in the path (filters work too) |
+| `GET` | `/shops/{slug}/ads` | Every ad of the shop with full data (`phones`) |
+| `GET` | `/shops?search=...` | List of shops |
 | `GET` | `/categories` | Categories (`?tree=true` for a tree) |
 | `GET` | `/categories/{category}/properties` | Category properties |
 | `GET` | `/regions` | Regions |
@@ -274,7 +282,8 @@ curl "http://localhost:8000/ad?url=https://tap.az/elanlar/dasinmaz-emlak/menzill
 curl "http://localhost:8000/newest?limit=10&category=cars&region=baku"
 curl "http://localhost:8000/search?q=iphone%2015&category=phones&price_max=1500&sort=price-asc&limit=20"
 curl "http://localhost:8000/count?category=menziller&prop=740%3D3722&range=736%3D2%3A3"
-curl "http://localhost:8000/shops/sumqayit_house?limit=10"
+curl "http://localhost:8000/shop?ref=https://tap.az/shops/mebel_evimiz"
+curl "http://localhost:8000/shops/mebel_evimiz/ads"
 curl -X POST http://localhost:8000/ads -H "Content-Type: application/json" -d '{"refs":["47553617"],"phones":true}'
 ```
 
